@@ -9,6 +9,9 @@
 #ifndef SIMPLE_END_DEVICE_LORA_PHY_H
 #define SIMPLE_END_DEVICE_LORA_PHY_H
 
+#define LORAWAN_IMPLEMENTS_SNR
+
+
 #include "end-device-lora-phy.h"
 
 namespace ns3
@@ -50,7 +53,24 @@ class SimpleEndDeviceLoraPhy : public EndDeviceLoraPhy
               uint32_t frequencyHz,
               double txPowerDbm) override;
 
+    /**
+     * Get the noise level of the device.
+     *
+     * @return The noise level [dBm].
+     */
+    double GetNoiseLevel() const;
+
+    /**
+     * Set the noise level of the device.
+     *
+     * @param noiseLevel The noise level [dBm].
+     */
+    void SetNoiseLevel(double noiseLevel);
+
+    static const double snrThreshold[6]; //!< The SNR threshold vector for different SFs
+
   private:
+    double m_noiseLevel; //!< Background noise level [dBm]
 };
 
 } // namespace lorawan

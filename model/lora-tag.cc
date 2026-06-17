@@ -33,6 +33,7 @@ LoraTag::LoraTag(uint8_t sf, uint8_t destroyedBy)
     : m_sf(sf),
       m_destroyedBy(destroyedBy),
       m_receivePower(0),
+      m_snr(0),
       m_dataRate(0),
       m_frequencyHz(0)
 {
@@ -46,8 +47,8 @@ uint32_t
 LoraTag::GetSerializedSize() const
 {
     // Each datum about a spreading factor is 1 byte + receivePower (the size of a double) +
-    // frequency (4 bytes)
-    return 3 + sizeof(double) + 4;
+    // snr (the size of a double) + frequency (4 bytes)
+    return 3 + sizeof(double) + sizeof(double) + 4;
 }
 
 void
@@ -56,6 +57,7 @@ LoraTag::Serialize(TagBuffer i) const
     i.WriteU8(m_sf);
     i.WriteU8(m_destroyedBy);
     i.WriteDouble(m_receivePower);
+    i.WriteDouble(m_snr);
     i.WriteU8(m_dataRate);
     i.WriteU32(m_frequencyHz);
 }
@@ -66,6 +68,7 @@ LoraTag::Deserialize(TagBuffer i)
     m_sf = i.ReadU8();
     m_destroyedBy = i.ReadU8();
     m_receivePower = i.ReadDouble();
+    m_snr = i.ReadDouble();
     m_dataRate = i.ReadU8();
     m_frequencyHz = i.ReadU32();
 }
@@ -73,7 +76,7 @@ LoraTag::Deserialize(TagBuffer i)
 void
 LoraTag::Print(std::ostream& os) const
 {
-    os << m_sf << " " << m_destroyedBy << " " << m_receivePower << " " << m_dataRate;
+    os << m_sf << " " << m_destroyedBy << " " << m_receivePower << " " << m_snr << " " << m_dataRate;
 }
 
 uint8_t
@@ -134,6 +137,18 @@ void
 LoraTag::SetDataRate(uint8_t dataRate)
 {
     m_dataRate = dataRate;
+}
+
+double
+LoraTag::GetSnr() const
+{
+    return m_snr;
+}
+
+void
+LoraTag::SetSnr(double snr)
+{
+    m_snr = snr;
 }
 
 } // namespace lorawan

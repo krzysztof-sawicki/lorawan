@@ -129,10 +129,25 @@ class LoraTag : public Tag
      */
     void SetDataRate(uint8_t dataRate);
 
+    /**
+     * Get the SNR of the packet.
+     *
+     * @return The SNR of this packet [dB].
+     */
+    double GetSnr() const;
+
+    /**
+     * Set the SNR of the packet.
+     *
+     * @param snr The SNR [dB].
+     */
+    void SetSnr(double snr);
+
   private:
     uint8_t m_sf;           //!< The Spreading Factor used by the packet.
     uint8_t m_destroyedBy;  //!< The Spreading Factor that destroyed the packet.
     double m_receivePower;  //!< The reception power of this packet.
+    double m_snr;           //!< The SNR of this packet.
     uint8_t m_dataRate;     //!< The data rate that needs to be used to send this packet.
     uint32_t m_frequencyHz; //!< The frequency [Hz] of this packet
 };

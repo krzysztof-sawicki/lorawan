@@ -11,6 +11,7 @@
 #include "lora-channel.h"
 #include "lora-tag.h"
 
+#include "ns3/double.h"
 #include "ns3/node.h"
 #include "ns3/simulator.h"
 
@@ -29,7 +30,12 @@ SimpleEndDeviceLoraPhy::GetTypeId()
     static TypeId tid = TypeId("ns3::SimpleEndDeviceLoraPhy")
                             .SetParent<EndDeviceLoraPhy>()
                             .SetGroupName("lorawan")
-                            .AddConstructor<SimpleEndDeviceLoraPhy>();
+                            .AddConstructor<SimpleEndDeviceLoraPhy>()
+                            .AddAttribute("NoiseLevel",
+                                          "The background noise level [dBm]",
+                                          DoubleValue(-140.0),
+                                          MakeDoubleAccessor(&SimpleEndDeviceLoraPhy::m_noiseLevel),
+                                          MakeDoubleChecker<double>());
 
     return tid;
 }
@@ -42,6 +48,20 @@ SimpleEndDeviceLoraPhy::SimpleEndDeviceLoraPhy()
 
 SimpleEndDeviceLoraPhy::~SimpleEndDeviceLoraPhy()
 {
+}
+
+const double SimpleEndDeviceLoraPhy::snrThreshold[6] = {-7.5, -10.0, -12.5, -15.0, -17.5, -20.0};
+
+double
+SimpleEndDeviceLoraPhy::GetNoiseLevel() const
+{
+    return m_noiseLevel;
+}
+
+void
+SimpleEndDeviceLoraPhy::SetNoiseLevel(double noiseLevel)
+{
+    m_noiseLevel = noiseLevel;
 }
 
 void
@@ -141,8 +161,9 @@ SimpleEndDeviceLoraPhy::StartReceive(Ptr<Packet> packet,
         // Flag to signal whether we can receive the packet or not
         bool canLockOnPacket = true;
 
-        // Save needed sensitivity
-        double sensitivity = EndDeviceLoraPhy::sensitivity[unsigned(sf) - 7];
+        // Save needed SNR
+        double snrThresholdRequired = snrThreshold[unsigned(sf) - 7];
+        double snr = rxPowerDbm - m_noiseLevel;
 
         // Check frequency
         //////////////////
@@ -184,13 +205,14 @@ SimpleEndDeviceLoraPhy::StartReceive(Ptr<Packet> packet,
             canLockOnPacket = false;
         }
 
-        // Check Sensitivity
-        ////////////////////
-        if (rxPowerDbm < sensitivity)
+        // Check SNR
+        ////////////
+        if (snr < snrThresholdRequired)
         {
             NS_LOG_INFO("Dropping packet reception of packet with sf = "
-                        << unsigned(sf) << " because under the sensitivity of " << sensitivity
-                        << " dBm");
+                        << unsigned(sf) << " because SNR is " << snr 
+                        << " dB, under the threshold of " << snrThresholdRequired
+                        << " dB");
 
             // Fire the trace source for this event.
             if (m_device)
@@ -280,6 +302,7 @@ SimpleEndDeviceLoraPhy::EndReceive(Ptr<Packet> packet, Ptr<LoraInterferenceHelpe
             LoraTag tag;
             packet->RemovePacketTag(tag);
             tag.SetReceivePower(event->GetRxPowerdBm());
+            tag.SetSnr(event->GetRxPowerdBm() - m_noiseLevel);
             tag.SetFrequency(event->GetFrequency());
             packet->AddPacketTag(tag);
             m_rxOkCallback(packet);
