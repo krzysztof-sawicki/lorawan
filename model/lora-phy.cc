@@ -152,6 +152,14 @@ LoraPhy::GetTSym(LoraTxParameters txParams)
 }
 
 Time
+LoraPhy::GetPreambleTime(LoraTxParameters txParams)
+{
+    // nPreamble upchirps, 2 sync word symbols and 2.25 downchirps
+    auto nPreamble = static_cast<double>(txParams.nPreamble);
+    return Seconds((nPreamble + 4.25) * GetTSym(txParams).GetSeconds());
+}
+
+Time
 LoraPhy::GetOnAirTime(Ptr<Packet> packet, LoraTxParameters txParams)
 {
     NS_LOG_FUNCTION(packet << txParams);
@@ -164,8 +172,7 @@ LoraPhy::GetOnAirTime(Ptr<Packet> packet, LoraTxParameters txParams)
     double tSym = GetTSym(txParams).GetSeconds();
 
     // Compute the preamble duration
-    auto nPreamble = static_cast<double>(txParams.nPreamble);
-    double tPreamble = (nPreamble + 4.25) * tSym;
+    double tPreamble = GetPreambleTime(txParams).GetSeconds();
 
     // Payload size
     uint32_t payloadLen = packet->GetSize(); // Size in bytes

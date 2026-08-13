@@ -195,6 +195,25 @@ and forwarded to the MAC layer.
    \scriptstyle{\rm SF12} & -36 &-36    &-36    &-36    &-36    &6\\
    \end{matrix}
 
+The isolation matrix above governs whether a packet the receiver is already locked
+on survives interference, and it applies for the whole duration of that packet.
+A second, distinct mechanism governs *which* packet the receiver locks on in the
+first place, and is modelled by ``SimpleEndDeviceLoraPhy`` only. While a receiver
+is still acquiring a preamble, a signal that arrives on the same frequency and
+spreading factor, is detectable in its own right, and is at least
+``CaptureThreshold`` dB stronger than the one being synchronized on, steals the
+lock: the first packet is given up on (and reported through the
+``LostPacketBecauseCapture`` trace source), while the second is demodulated in its
+place. The window in which this can happen is the preamble duration,
+:math:`(n_{preamble} + 4.25) \cdot T_{sym}`, which covers the preamble upchirps, the
+two sync word symbols and the 2.25 downchirps used for fine synchronization. Past
+that instant the lock is final: neither the SX127x nor the SX126x family
+re-synchronizes on a frame arriving during the payload. Unlike the interference
+check, which compares energies accumulated over the overlap between the two
+signals, this test compares instantaneous powers. The mechanism can be turned off
+with the ``CaptureEffectEnabled`` attribute, which restores first-come
+first-served locking.
+
 A full description of the link layer model can also be found in
 [magrin2017performance]_ and in [magrin2017thesis]_.
 

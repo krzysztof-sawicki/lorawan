@@ -121,13 +121,15 @@ class LoraPhy : public Object
      * @param packet The packet that is arriving at this PHY layer.
      * @param rxPowerDbm The power of the arriving packet (assumed to be constant for the whole
      * reception).
-     * @param sf The Spreading Factor of the arriving packet.
+     * @param txParams The parameters the arriving packet was transmitted with. Besides the
+     * Spreading Factor, these carry the preamble length and bandwidth, which receivers need in
+     * order to know how long the synchronization phase of this packet lasts.
      * @param duration The on air time of this packet.
      * @param frequencyHz The frequency this packet is being transmitted on.
      */
     virtual void StartReceive(Ptr<Packet> packet,
                               double rxPowerDbm,
-                              uint8_t sf,
+                              LoraTxParameters txParams,
                               Time duration,
                               uint32_t frequencyHz) = 0;
 
@@ -257,6 +259,18 @@ class LoraPhy : public Object
      * @return TSym, the time required to send a LoRa modulation symbol.
      */
     static Time GetTSym(LoraTxParameters txParams);
+
+    /**
+     * Compute the duration of the preamble of a packet.
+     *
+     * The preamble is made of nPreamble upchirps, 2 sync word symbols and 2.25 downchirps, for a
+     * total of nPreamble + 4.25 symbols. This is the phase during which a receiver synchronizes on
+     * the incoming signal: only within this window can a stronger signal steal the receiver's lock.
+     *
+     * @param txParams The parameters for transmission.
+     * @return The time required to send the preamble of a packet.
+     */
+    static Time GetPreambleTime(LoraTxParameters txParams);
 
     /**
      * Compute the time that a packet with certain characteristics will take to be

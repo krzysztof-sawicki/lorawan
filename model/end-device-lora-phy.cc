@@ -44,6 +44,12 @@ EndDeviceLoraPhy::GetTypeId()
                             "the end device was listening for a different Spreading Factor",
                             MakeTraceSourceAccessor(&EndDeviceLoraPhy::m_wrongSf),
                             "ns3::Packet::TracedCallback")
+            .AddTraceSource("LostPacketBecauseCapture",
+                            "Trace source indicating a packet "
+                            "was abandoned because a stronger signal "
+                            "captured the receiver's synchronization",
+                            MakeTraceSourceAccessor(&EndDeviceLoraPhy::m_capturedPacket),
+                            "ns3::Packet::TracedCallback")
             .AddTraceSource("EndDeviceState",
                             "The current state of the device",
                             MakeTraceSourceAccessor(&EndDeviceLoraPhy::m_state),

@@ -7,6 +7,7 @@
  */
 
 // An essential include is test.h
+#include "ns3/boolean.h"
 #include "ns3/constant-position-mobility-model.h"
 #include "ns3/simulator.h"
 #include "ns3/test.h"
@@ -1249,6 +1250,14 @@ PhyConnectivityTest::Reset()
     edPhy2->SetFrequency(868100000);
     edPhy3->SetFrequency(868100000);
 
+    // This test case was written against the sensitivity table that used to gate reception, and its
+    // distances are picked accordingly. Reception is now gated on SNR against the noise level, so
+    // set the latter to the value that reproduces those sensitivities: for every spreading factor,
+    // sensitivity[sf] - snrThreshold[sf] lands within half a dB of -116.5 dBm.
+    edPhy1->SetNoiseLevel(-116.5);
+    edPhy2->SetNoiseLevel(-116.5);
+    edPhy3->SetNoiseLevel(-116.5);
+
     Ptr<ConstantPositionMobilityModel> mob1 = CreateObject<ConstantPositionMobilityModel>();
     Ptr<ConstantPositionMobilityModel> mob2 = CreateObject<ConstantPositionMobilityModel>();
     Ptr<ConstantPositionMobilityModel> mob3 = CreateObject<ConstantPositionMobilityModel>();
@@ -1550,6 +1559,287 @@ PhyConnectivityTest::DoRun()
     NS_TEST_EXPECT_MSG_EQ(edPhy2->GetState(),
                           SimpleEndDeviceLoraPhy::State::STANDBY,
                           "State didn't switch to STANDBY as expected");
+}
+
+/**
+ * @ingroup lorawan
+ *
+ * It tests that a stronger signal can capture the synchronization of an end device's receiver, but
+ * only while the preamble of the packet it locked on is still being acquired.
+ */
+class CaptureEffectTest : public TestCase
+{
+  public:
+    CaptureEffectTest();           //!< Default constructor
+    ~CaptureEffectTest() override; //!< Destructor
+
+    /**
+     * Reset counters and the end device's PHY for a new sub test case.
+     *
+     * @param captureEnabled The value to give to the CaptureEffectEnabled attribute.
+     */
+    void Reset(bool captureEnabled);
+
+    /**
+     * Callback for tracing ReceivedPacket.
+     *
+     * @param packet The packet received.
+     * @param node The receiver node id if any, 0 otherwise.
+     */
+    void ReceivedPacket(Ptr<const Packet> packet, uint32_t node);
+
+    /**
+     * Callback for tracing LostPacketBecauseInterference.
+     *
+     * @param packet The packet lost.
+     * @param node The receiver node id if any, 0 otherwise.
+     */
+    void Interference(Ptr<const Packet> packet, uint32_t node);
+
+    /**
+     * Callback for tracing LostPacketBecauseCapture.
+     *
+     * @param packet The packet lost.
+     * @param node The receiver node id if any, 0 otherwise.
+     */
+    void Captured(Ptr<const Packet> packet, uint32_t node);
+
+    /**
+     * Callback for tracing LostPacketBecauseWrongSpreadingFactor.
+     *
+     * @param packet The packet lost.
+     * @param node The receiver node id if any, 0 otherwise.
+     */
+    void WrongSf(Ptr<const Packet> packet, uint32_t node);
+
+  private:
+    void DoRun() override;
+
+    /**
+     * Feed the receiver two overlapping packets and run the simulation.
+     *
+     * The first one arrives at time 1 s and the receiver locks on it; the second one arrives
+     * `delay` later, and is `marginDb` stronger.
+     *
+     * @param delay How long after the first packet the second one starts.
+     * @param marginDb How much stronger than the first the second packet is received.
+     * @param secondSf The spreading factor of the second packet.
+     */
+    void RunTwoPackets(Time delay, double marginDb, uint8_t secondSf = 12);
+
+    Ptr<SimpleEndDeviceLoraPhy> m_edPhy; //!< The end device's PHY layer under test
+
+    int m_receivedPacketCalls = 0; //!< Counter for ReceivedPacket calls
+    int m_interferenceCalls = 0;   //!< Counter for LostPacketBecauseInterference calls
+    int m_captureCalls = 0;        //!< Counter for LostPacketBecauseCapture calls
+    int m_wrongSfCalls = 0;        //!< Counter for LostPacketBecauseWrongSpreadingFactor calls
+};
+
+CaptureEffectTest::CaptureEffectTest()
+    : TestCase("Verify that capture of the receiver's synchronization works as expected")
+{
+}
+
+CaptureEffectTest::~CaptureEffectTest()
+{
+}
+
+void
+CaptureEffectTest::ReceivedPacket(Ptr<const Packet> packet, uint32_t node)
+{
+    NS_LOG_FUNCTION(packet << node);
+
+    m_receivedPacketCalls++;
+}
+
+void
+CaptureEffectTest::Interference(Ptr<const Packet> packet, uint32_t node)
+{
+    NS_LOG_FUNCTION(packet << node);
+
+    m_interferenceCalls++;
+}
+
+void
+CaptureEffectTest::Captured(Ptr<const Packet> packet, uint32_t node)
+{
+    NS_LOG_FUNCTION(packet << node);
+
+    m_captureCalls++;
+}
+
+void
+CaptureEffectTest::WrongSf(Ptr<const Packet> packet, uint32_t node)
+{
+    NS_LOG_FUNCTION(packet << node);
+
+    m_wrongSfCalls++;
+}
+
+void
+CaptureEffectTest::Reset(bool captureEnabled)
+{
+    m_receivedPacketCalls = 0;
+    m_interferenceCalls = 0;
+    m_captureCalls = 0;
+    m_wrongSfCalls = 0;
+
+    m_edPhy = CreateObject<SimpleEndDeviceLoraPhy>();
+    m_edPhy->SetAttribute("CaptureEffectEnabled", BooleanValue(captureEnabled));
+    m_edPhy->SetSpreadingFactor(12);
+    m_edPhy->SetFrequency(868100000);
+    m_edPhy->SwitchToStandby();
+
+    m_edPhy->TraceConnectWithoutContext("ReceivedPacket",
+                                        MakeCallback(&CaptureEffectTest::ReceivedPacket, this));
+    m_edPhy->TraceConnectWithoutContext("LostPacketBecauseInterference",
+                                        MakeCallback(&CaptureEffectTest::Interference, this));
+    m_edPhy->TraceConnectWithoutContext("LostPacketBecauseCapture",
+                                        MakeCallback(&CaptureEffectTest::Captured, this));
+    m_edPhy->TraceConnectWithoutContext("LostPacketBecauseWrongSpreadingFactor",
+                                        MakeCallback(&CaptureEffectTest::WrongSf, this));
+}
+
+void
+CaptureEffectTest::RunTwoPackets(Time delay, double marginDb, uint8_t secondSf)
+{
+    LoraTxParameters txParams;
+    txParams.sf = 12;
+
+    LoraTxParameters secondTxParams;
+    secondTxParams.sf = secondSf;
+
+    uint8_t buffer[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    Ptr<Packet> first = Create<Packet>(buffer, 10);
+    Ptr<Packet> second = Create<Packet>(buffer, 10);
+
+    Time duration = LoraPhy::GetOnAirTime(first, txParams);
+    Time secondDuration = LoraPhy::GetOnAirTime(second, secondTxParams);
+
+    // Well above the -20 dB SNR threshold of SF12 with the default -140 dBm noise level, so that
+    // detectability never confounds what the test is measuring
+    double firstPowerDbm = -120;
+
+    // StartReceive is driven directly rather than through the channel: this test is about power
+    // ratios and timing, and a propagation model would only make them harder to control.
+    Simulator::Schedule(Seconds(1),
+                        &SimpleEndDeviceLoraPhy::StartReceive,
+                        m_edPhy,
+                        first,
+                        firstPowerDbm,
+                        txParams,
+                        duration,
+                        868100000);
+
+    Simulator::Schedule(Seconds(1) + delay,
+                        &SimpleEndDeviceLoraPhy::StartReceive,
+                        m_edPhy,
+                        second,
+                        firstPowerDbm + marginDb,
+                        secondTxParams,
+                        secondDuration,
+                        868100000);
+
+    Simulator::Stop(Hours(2));
+    Simulator::Run();
+    Simulator::Destroy();
+}
+
+void
+CaptureEffectTest::DoRun()
+{
+    NS_LOG_DEBUG("CaptureEffectTest");
+
+    LoraTxParameters txParams;
+
+    // Preamble duration
+    ////////////////////
+
+    // SF7, BW 125 kHz: tSym = 2^7 / 125000 = 1.024 ms, times 8 + 4.25 symbols
+    txParams.sf = 7;
+    NS_TEST_EXPECT_MSG_EQ(LoraPhy::GetPreambleTime(txParams),
+                          MicroSeconds(12544),
+                          "Preamble time for SF7 is not as expected");
+
+    // SF12, BW 125 kHz: tSym = 2^12 / 125000 = 32.768 ms, times 8 + 4.25 symbols
+    txParams.sf = 12;
+    NS_TEST_EXPECT_MSG_EQ(LoraPhy::GetPreambleTime(txParams),
+                          MicroSeconds(401408),
+                          "Preamble time for SF12 is not as expected");
+
+    Time preamble = LoraPhy::GetPreambleTime(txParams);
+
+    // A stronger packet arriving during the preamble captures the receiver
+    ///////////////////////////////////////////////////////////////////////
+
+    Reset(true);
+    RunTwoPackets(preamble / 4, 15);
+
+    NS_TEST_EXPECT_MSG_EQ(m_captureCalls,
+                          1,
+                          "A packet 15 dB stronger did not capture the receiver during the "
+                          "preamble");
+    NS_TEST_EXPECT_MSG_EQ(m_receivedPacketCalls,
+                          1,
+                          "The capturing packet was not received correctly");
+    NS_TEST_EXPECT_MSG_EQ(m_interferenceCalls, 0, "The capturing packet was destroyed");
+
+    // The same packet arriving after synchronization is over does not capture the receiver
+    ///////////////////////////////////////////////////////////////////////////////////////
+
+    Reset(true);
+    RunTwoPackets(preamble + MilliSeconds(1), 15);
+
+    NS_TEST_EXPECT_MSG_EQ(m_captureCalls,
+                          0,
+                          "A packet arriving after the preamble captured the receiver");
+    NS_TEST_EXPECT_MSG_EQ(m_receivedPacketCalls, 0, "The weaker packet survived a 15 dB interferer");
+    NS_TEST_EXPECT_MSG_EQ(m_interferenceCalls,
+                          1,
+                          "The packet we stayed locked on was not destroyed by interference");
+
+    // A packet below the capture threshold does not capture the receiver either
+    ////////////////////////////////////////////////////////////////////////////
+
+    Reset(true);
+    RunTwoPackets(preamble / 4, 3);
+
+    NS_TEST_EXPECT_MSG_EQ(m_captureCalls,
+                          0,
+                          "A packet only 3 dB stronger captured the receiver");
+    NS_TEST_EXPECT_MSG_EQ(m_receivedPacketCalls, 0, "The weaker packet survived a 3 dB interferer");
+    NS_TEST_EXPECT_MSG_EQ(m_interferenceCalls,
+                          1,
+                          "The packet we stayed locked on was not destroyed by interference");
+
+    // A failed capture attempt does not report the packet through the pre-existing loss traces
+    ///////////////////////////////////////////////////////////////////////////////////////////
+
+    // A packet on another spreading factor cannot capture us, and was already dropped before
+    // capture was modelled, because we were in RX. Firing LostPacketBecauseWrongSpreadingFactor
+    // for it would inflate that counter in simulations written against the previous behaviour.
+    Reset(true);
+    RunTwoPackets(preamble / 4, 15, 7);
+
+    NS_TEST_EXPECT_MSG_EQ(m_captureCalls, 0, "A packet on another SF captured the receiver");
+    NS_TEST_EXPECT_MSG_EQ(m_wrongSfCalls,
+                          0,
+                          "A failed capture attempt was reported through "
+                          "LostPacketBecauseWrongSpreadingFactor");
+
+    // Disabling the capture effect restores the previous behaviour
+    ///////////////////////////////////////////////////////////////
+
+    Reset(false);
+    RunTwoPackets(preamble / 4, 15);
+
+    NS_TEST_EXPECT_MSG_EQ(m_captureCalls,
+                          0,
+                          "The receiver was captured even though CaptureEffectEnabled is false");
+    NS_TEST_EXPECT_MSG_EQ(m_receivedPacketCalls, 0, "The weaker packet survived a 15 dB interferer");
+    NS_TEST_EXPECT_MSG_EQ(m_interferenceCalls,
+                          1,
+                          "The packet we stayed locked on was not destroyed by interference");
 }
 
 /**
@@ -2253,6 +2543,7 @@ LorawanTestSuite::LorawanTestSuite()
     AddTestCase(new LogicalLoraChannelTest, Duration::QUICK);
     AddTestCase(new TimeOnAirTest, Duration::QUICK);
     AddTestCase(new PhyConnectivityTest, Duration::QUICK);
+    AddTestCase(new CaptureEffectTest, Duration::QUICK);
     AddTestCase(new MacCommandTest, Duration::QUICK);
     AddTestCase(new AdrBackoffTest, Duration::QUICK);
 }

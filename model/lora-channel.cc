@@ -152,7 +152,7 @@ LoraChannel::Send(Ptr<LoraPhy> sender,
             // Create the parameters object based on the calculations above
             LoraChannelParameters parameters;
             parameters.rxPowerDbm = rxPowerDbm;
-            parameters.sf = txParams.sf;
+            parameters.txParams = txParams;
             parameters.duration = duration;
             parameters.frequencyHz = frequencyHz;
 
@@ -180,7 +180,7 @@ LoraChannel::Receive(uint32_t i, Ptr<Packet> packet, LoraChannelParameters param
     // Call the appropriate PHY instance to let it begin reception
     m_phyList[i]->StartReceive(packet,
                                parameters.rxPowerDbm,
-                               parameters.sf,
+                               parameters.txParams,
                                parameters.duration,
                                parameters.frequencyHz);
 }
@@ -196,7 +196,7 @@ LoraChannel::GetRxPower(double txPowerDbm,
 std::ostream&
 operator<<(std::ostream& os, const LoraChannelParameters& params)
 {
-    os << "(rxPowerDbm: " << params.rxPowerDbm << ", SF: " << unsigned(params.sf)
+    os << "(rxPowerDbm: " << params.rxPowerDbm << ", txParams: " << params.txParams
        << ", duration: " << params.duration.As(Time::MS) << ", frequencyHz: " << params.frequencyHz
        << ")";
     return os;

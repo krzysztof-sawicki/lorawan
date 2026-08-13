@@ -35,7 +35,7 @@ class SimpleGatewayLoraPhy : public GatewayLoraPhy
 
     void StartReceive(Ptr<Packet> packet,
                       double rxPowerDbm,
-                      uint8_t sf,
+                      LoraTxParameters txParams,
                       Time duration,
                       uint32_t frequencyHz) override;
 

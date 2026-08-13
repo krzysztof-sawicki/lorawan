@@ -111,11 +111,15 @@ SimpleGatewayLoraPhy::Send(Ptr<Packet> packet,
 void
 SimpleGatewayLoraPhy::StartReceive(Ptr<Packet> packet,
                                    double rxPowerDbm,
-                                   uint8_t sf,
+                                   LoraTxParameters txParams,
                                    Time duration,
                                    uint32_t frequencyHz)
 {
-    NS_LOG_FUNCTION(this << packet << rxPowerDbm << duration << frequencyHz);
+    NS_LOG_FUNCTION(this << packet << rxPowerDbm << txParams << duration << frequencyHz);
+
+    // The gateway only needs the spreading factor out of the transmission parameters: unlike the
+    // end device, it does not model capture of the receiver's synchronization.
+    uint8_t sf = txParams.sf;
 
     // Fire the trace source
     m_phyRxBeginTrace(packet);

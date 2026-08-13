@@ -12,6 +12,8 @@
 #ifndef LORA_CHANNEL_H
 #define LORA_CHANNEL_H
 
+#include "lora-phy.h"
+
 #include "ns3/channel.h"
 #include "ns3/packet.h"
 #include "ns3/propagation-delay-model.h"
@@ -23,9 +25,6 @@ namespace ns3
 namespace lorawan
 {
 
-class LoraPhy;
-struct LoraTxParameters;
-
 /**
  * @ingroup lorawan
  *
@@ -34,10 +33,10 @@ struct LoraTxParameters;
  */
 struct LoraChannelParameters
 {
-    double rxPowerDbm;    //!< The reception power.
-    uint8_t sf;           //!< The Spreading Factor of this transmission.
-    Time duration;        //!< The duration of the transmission.
-    uint32_t frequencyHz; //!< The frequency [Hz] of this transmission.
+    double rxPowerDbm;          //!< The reception power.
+    LoraTxParameters txParams;  //!< The parameters this transmission was sent with.
+    Time duration;              //!< The duration of the transmission.
+    uint32_t frequencyHz;       //!< The frequency [Hz] of this transmission.
 };
 
 /**

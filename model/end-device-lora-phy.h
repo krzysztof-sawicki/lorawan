@@ -138,7 +138,7 @@ class EndDeviceLoraPhy : public LoraPhy
     // Implementation of LoraPhy's pure virtual functions
     void StartReceive(Ptr<Packet> packet,
                       double rxPowerDbm,
-                      uint8_t sf,
+                      LoraTxParameters txParams,
                       Time duration,
                       uint32_t frequencyHz) override = 0;
 
@@ -251,6 +251,14 @@ class EndDeviceLoraPhy : public LoraPhy
      * listen on.
      */
     TracedCallback<Ptr<const Packet>, uint32_t> m_wrongFrequency;
+
+    /**
+     * Trace source for when the reception of a packet is abandoned because a stronger signal
+     * captured the receiver's synchronization while the preamble was still being acquired.
+     *
+     * The packet reported here is the one that was given up on, not the one that stole the lock.
+     */
+    TracedCallback<Ptr<const Packet>, uint32_t> m_capturedPacket;
 
     TracedValue<State> m_state; //!< The state this PHY is currently in.
 
